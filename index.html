@@ -1,0 +1,983 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>多肽性质分析工具 v1.1 (2026-05-28)</title>
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.0/dist/chart.umd.min.js"></script>
+<style>
+*{box-sizing:border-box;margin:0;padding:0}
+body{font-family:'Microsoft YaHei',Arial,sans-serif;background:#f0f4f8;color:#2d3748;min-height:100vh}
+.header{background:linear-gradient(135deg,#1a365d,#2b6cb0);color:#fff;padding:20px 30px;display:flex;align-items:center;gap:15px}
+.header h1{font-size:22px;font-weight:700}
+.header .sub{font-size:13px;opacity:.8;margin-top:3px}
+.header .ver{font-size:11px;opacity:.5;margin-left:auto}
+.container{max-width:1300px;margin:0 auto;padding:20px}
+.input-section{background:#fff;border-radius:12px;padding:24px;box-shadow:0 2px 8px rgba(0,0,0,.08);margin-bottom:20px}
+.input-section h2{font-size:16px;color:#2b6cb0;margin-bottom:14px;display:flex;align-items:center;gap:8px}
+.seq-input-wrap{display:flex;gap:10px;align-items:flex-start}
+textarea#seqInput{flex:1;height:90px;border:2px solid #bee3f8;border-radius:8px;padding:12px;font-size:14px;font-family:monospace;resize:vertical;outline:none;transition:.2s}
+textarea#seqInput:focus{border-color:#3182ce}
+.btn-group{display:flex;flex-direction:column;gap:8px}
+.btn{padding:10px 22px;border-radius:8px;border:none;cursor:pointer;font-size:14px;font-weight:600;transition:.15s}
+.btn-primary{background:#3182ce;color:#fff}
+.btn-primary:hover{background:#2c5282}
+.btn-clear{background:#e2e8f0;color:#4a5568}
+.btn-clear:hover{background:#cbd5e0}
+.examples{margin-top:12px;font-size:12px;color:#718096}
+.examples span{background:#ebf8ff;border:1px solid #bee3f8;border-radius:4px;padding:2px 8px;margin:2px;display:inline-block;cursor:pointer;transition:.15s}
+.examples span:hover{background:#bee3f8}
+.format-help{background:#fffbeb;border:1px solid #fbd38d;border-radius:8px;padding:12px 16px;margin-top:12px;font-size:12px;line-height:1.8;color:#744210}
+.format-help strong{color:#c05621}
+.results{display:grid;grid-template-columns:repeat(auto-fit,minmax(280px,1fr));gap:16px;margin-bottom:20px}
+.card{background:#fff;border-radius:12px;padding:20px;box-shadow:0 2px 8px rgba(0,0,0,.08)}
+.card h3{font-size:14px;color:#718096;margin-bottom:10px;text-transform:uppercase;letter-spacing:.5px}
+.card .value{font-size:28px;font-weight:700;color:#2d3748}
+.card .unit{font-size:13px;color:#a0aec0;margin-left:4px}
+.card .sub-info{font-size:12px;color:#718096;margin-top:6px}
+.card.highlight{border-left:4px solid #3182ce}
+.card.green{border-left:4px solid #38a169}
+.card.orange{border-left:4px solid #dd6b20}
+.card.purple{border-left:4px solid #805ad5}
+.chart-section{background:#fff;border-radius:12px;padding:24px;box-shadow:0 2px 8px rgba(0,0,0,.08);margin-bottom:20px}
+.chart-section h2{font-size:16px;color:#2b6cb0;margin-bottom:16px}
+.chart-wrap{position:relative;height:320px}
+.seq-display{background:#fff;border-radius:12px;padding:20px;box-shadow:0 2px 8px rgba(0,0,0,.08);margin-bottom:20px}
+.seq-display h2{font-size:16px;color:#2b6cb0;margin-bottom:12px}
+.aa-list{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}
+.aa-tag{display:inline-flex;flex-direction:column;align-items:center;padding:6px 10px;border-radius:6px;font-size:11px;min-width:40px;cursor:default}
+.aa-tag .aa-name{font-weight:700;font-size:13px}
+.aa-tag .aa-type{font-size:9px;opacity:.75}
+.aa-hydro{background:#c6f6d5;color:#22543d}
+.aa-hydrophobic{background:#feebc8;color:#744210}
+.aa-basic{background:#bee3f8;color:#1a365d}
+.aa-acidic{background:#fed7d7;color:#742a2a}
+.aa-neutral{background:#e2e8f0;color:#2d3748}
+.aa-special{background:#e9d8fd;color:#44337a}
+.side-reactions{background:#fff;border-radius:12px;padding:20px;box-shadow:0 2px 8px rgba(0,0,0,.08);margin-bottom:20px}
+.side-reactions h2{font-size:16px;color:#2b6cb0;margin-bottom:12px}
+.reaction-item{display:flex;align-items:flex-start;gap:10px;padding:10px 12px;border-radius:8px;margin-bottom:8px;font-size:13px}
+.reaction-item.warn{background:#fff5f5;border-left:3px solid #fc8181}
+.reaction-item.info{background:#ebf8ff;border-left:3px solid #63b3ed}
+.reaction-item.tip{background:#f0fff4;border-left:3px solid #68d391}
+.reaction-icon{font-size:16px;flex-shrink:0}
+.reaction-text strong{color:#2d3748;display:block;margin-bottom:2px}
+.reaction-text .detail{color:#718096}
+.error-msg{background:#fff5f5;border:1px solid #fc8181;border-radius:8px;padding:14px;color:#c53030;font-size:13px}
+.empty-state{text-align:center;padding:60px 20px;color:#a0aec0}
+.empty-state .icon{font-size:48px;margin-bottom:12px}
+.disulfide-info{background:#f0fff4;border:1px solid #9ae6b4;border-radius:8px;padding:12px;font-size:12px;color:#276749;margin-top:8px}
+.amide-info{background:#ebf8ff;border:1px solid #90cdf4;border-radius:8px;padding:12px;font-size:12px;color:#2a4365;margin-top:4px}
+.composition-table{width:100%;border-collapse:collapse;font-size:12px;margin-top:10px}
+.composition-table th{background:#edf2f7;padding:6px 10px;text-align:left;font-weight:600;color:#4a5568}
+.composition-table td{padding:6px 10px;border-bottom:1px solid #e2e8f0}
+.composition-table tr:last-child td{border-bottom:none}
+.tab-header{display:flex;gap:0;margin-bottom:16px;border-bottom:2px solid #e2e8f0}
+.tab-btn{padding:8px 16px;border:none;background:none;cursor:pointer;font-size:13px;color:#718096;border-bottom:2px solid transparent;margin-bottom:-2px;transition:.15s}
+.tab-btn.active{color:#3182ce;border-bottom-color:#3182ce;font-weight:600}
+.tab-content{display:none}
+.tab-content.active{display:block}
+.hydro-bar{height:12px;border-radius:6px;margin-top:6px;background:#e2e8f0;position:relative;overflow:hidden}
+.hydro-fill{height:100%;border-radius:6px;transition:.5s}
+</style>
+</head>
+<body>
+
+<div class="header">
+  <div>
+    <div style="font-size:28px">🧬</div>
+  </div>
+  <div>
+    <h1>多肽性质分析工具 v1.1</h1>
+    <div class="sub">等电点 · 分子量 · 亲疏水性 · 净电荷曲线 · 副反应预测</div>
+  </div>
+</div>
+
+<div class="container">
+  <div class="input-section">
+    <h2>🔬 输入肽序</h2>
+    <div class="seq-input-wrap">
+      <div style="flex:1">
+        <textarea id="seqInput" placeholder="输入肽序，支持三字母（如 Ala-Gly-Lys）或单字母（如 AGK）格式..."></textarea>
+        <div class="format-help">
+          <strong>格式说明：</strong>
+          三字母用 <code>-</code> 分隔，单字母直接连写 &nbsp;|&nbsp;
+          <strong>二硫键：</strong><code>2-6</code> 表示第2和第6个AA成二硫键（需含Cys/Pen/Sec）&nbsp;|&nbsp;
+          <strong>侧链酰胺键：</strong>标注 <code>2-6</code>，若AA为Lys/Orn/Dap/Dab/Glu/Asp则为侧链酰胺键 &nbsp;|&nbsp;
+          <strong>支链：</strong>某AA后加 <code>(Ala-Gly)</code> 表示该AA侧链上连了子肽（酰胺键） &nbsp;|&nbsp;
+          <strong>修饰：</strong>N端Ac- 表示乙酰化，H- 表示游离氨基（默认可省略）&nbsp;|&nbsp; C端 -NH₂ 表示酰胺化，-OH 表示游离羧基（默认可省略）
+        </div>
+        <div class="examples">
+          <span onclick="setExample('AGK')">AGK（单字母）</span>
+          <span onclick="setExample('Ala-Gly-Lys')">Ala-Gly-Lys（三字母）</span>
+          <span onclick="setExample('Ac-Cys-Ala-Gly-Cys-NH2[1-4]')">二硫键环化</span>
+          <span onclick="setExample('Ac-Arg-Gly-Asp-Ser-NH2')">RGD肽</span>
+          <span onclick="setExample('His-Gly-Glu-Gly-Thr-Phe-Thr-Ser-Asp-Val-Ser-Ser-Tyr-Leu-Glu-Gly-Gln-Ala-Ala-Lys-Glu-Phe-Ile-Ala-Trp-Leu-Val-Lys-Gly-Arg-NH2')">胰高血糖素样肽-1(GLP-1)</span>
+          <span onclick="setExample('Ac-Ser-Tyr-Ser-Met-Glu-His-Phe-Arg-Trp-Gly-Lys-Pro-Val-NH2')">α-MSH</span>
+          <span onclick="setExample('Lys(Ac-Gly-Glu)-Ala-Gly')">支链示例</span>
+        </div>
+      </div>
+      <div class="btn-group">
+        <button class="btn btn-primary" onclick="analyze()">▶ 分析</button>
+        <button class="btn btn-clear" onclick="clearAll()">✕ 清空</button>
+      </div>
+    </div>
+    <div id="errorMsg"></div>
+  </div>
+
+  <div id="resultArea">
+    <div class="empty-state">
+      <div class="icon">🔬</div>
+      <div>输入肽序后点击"分析"查看结果</div>
+    </div>
+  </div>
+</div>
+
+<script>
+// ============================================================
+// 氨基酸数据库
+// ============================================================
+const AA_DB = {
+  // 标准20种氨基酸
+  // key: 三字母缩写（大小写不敏感）
+  // mw: 残基分子量（单体MW - 18.02，即脱水后）
+  // mono: 单体精确质量（残基）
+  // pKa_NH: N端氨基 pKa（若有）
+  // pKa_COOH: C端羧基 pKa（若有）
+  // pKa_sc: 侧链 pKa（若有，正值碱性，负值酸性表示去质子）
+  // sc_charge: 侧链在中性pH的电荷 (+1/-1/0)
+  // hydro: 亲疏水性 (Kyte-Doolittle scale)
+  // category: neutral_hydrophobic / neutral_hydrophilic / acidic / basic
+  // one: 单字母代码
+  // name_cn: 中文名
+  // ss: 能成二硫键
+  // amide_sc: 侧链有氨基(NH2)或羧基(COOH)可成酰胺
+  
+  'Gly': {mw:57.0519, mono:57.0215, pKa_NH:9.60, pKa_COOH:2.34, hydro:-0.4, category:'neutral', one:'G', name_cn:'甘氨酸', notes:'易插入/缺失'},
+  'Ala': {mw:71.0788, mono:71.0371, pKa_NH:9.69, pKa_COOH:2.34, hydro:1.8, category:'neutral_hydrophobic', one:'A', name_cn:'丙氨酸', notes:'易消旋/缺失/插入'},
+  'Val': {mw:99.1326, mono:99.0684, pKa_NH:9.62, pKa_COOH:2.32, hydro:4.2, category:'neutral_hydrophobic', one:'V', name_cn:'缬氨酸'},
+  'Leu': {mw:113.1594, mono:113.0841, pKa_NH:9.60, pKa_COOH:2.36, hydro:3.8, category:'neutral_hydrophobic', one:'L', name_cn:'亮氨酸'},
+  'Ile': {mw:113.1594, mono:113.0841, pKa_NH:9.68, pKa_COOH:2.36, hydro:4.5, category:'neutral_hydrophobic', one:'I', name_cn:'异亮氨酸'},
+  'Pro': {mw:97.1167, mono:97.0528, pKa_NH:10.60, pKa_COOH:1.99, hydro:-1.6, category:'neutral_hydrophobic', one:'P', name_cn:'脯氨酸', notes:'易DKP内成环'},
+  'Phe': {mw:147.1766, mono:147.0684, pKa_NH:9.13, pKa_COOH:1.83, hydro:2.8, category:'neutral_hydrophobic', one:'F', name_cn:'苯丙氨酸', notes:'易消旋'},
+  'Trp': {mw:186.2132, mono:186.0793, pKa_NH:9.39, pKa_COOH:2.38, hydro:-0.9, category:'neutral_hydrophobic', one:'W', name_cn:'色氨酸', notes:'易氧化（pH5~7最稳定）'},
+  'Met': {mw:131.1926, mono:131.0405, pKa_NH:9.21, pKa_COOH:2.28, hydro:1.9, category:'neutral_hydrophobic', one:'M', name_cn:'甲硫氨酸', notes:'易氧化(+16,+32)'},
+  'Ser': {mw:87.0782, mono:87.0320, pKa_NH:9.15, pKa_COOH:2.21, hydro:-0.8, category:'neutral_hydrophilic', one:'S', name_cn:'丝氨酸', notes:'易消旋'},
+  'Thr': {mw:101.1051, mono:101.0477, pKa_NH:9.10, pKa_COOH:2.11, hydro:-0.7, category:'neutral_hydrophilic', one:'T', name_cn:'苏氨酸', notes:'易消旋'},
+  'Cys': {mw:103.1388, mono:103.0092, pKa_NH:10.78, pKa_COOH:1.71, pKa_sc:8.18, hydro:2.5, category:'neutral_hydrophobic', one:'C', name_cn:'半胱氨酸', ss:true, notes:'易消旋/氧化'},
+  'Tyr': {mw:163.1760, mono:163.0633, pKa_NH:9.11, pKa_COOH:2.20, pKa_sc:10.07, hydro:-1.3, category:'neutral_hydrophilic', one:'Y', name_cn:'酪氨酸', sc_type:'phenol'},
+  'Asn': {mw:114.1038, mono:114.0429, pKa_NH:8.80, pKa_COOH:2.02, hydro:-3.5, category:'neutral_hydrophilic', one:'N', name_cn:'天冬酰胺', notes:'易脱酰胺→Asp(+1)'},
+  'Gln': {mw:128.1307, mono:128.0585, pKa_NH:9.13, pKa_COOH:2.17, hydro:-3.5, category:'neutral_hydrophilic', one:'Q', name_cn:'谷氨酰胺', notes:'N端易成环/脱胺'},
+  'Asp': {mw:115.0886, mono:115.0269, pKa_NH:9.60, pKa_COOH:1.88, pKa_sc:3.65, hydro:-3.5, category:'acidic', one:'D', name_cn:'天冬氨酸', sc_type:'carboxyl', notes:'易消旋/重排'},
+  'Glu': {mw:129.1155, mono:129.0426, pKa_NH:9.67, pKa_COOH:2.19, pKa_sc:4.25, hydro:-3.5, category:'acidic', one:'E', name_cn:'谷氨酸', sc_type:'carboxyl', notes:'易重排'},
+  'Lys': {mw:128.1741, mono:128.0949, pKa_NH:8.95, pKa_COOH:2.18, pKa_sc:10.53, hydro:-3.9, category:'basic', one:'K', name_cn:'赖氨酸', sc_type:'amino', notes:'N-甲基化'},
+  'Arg': {mw:156.1875, mono:156.1011, pKa_NH:9.04, pKa_COOH:2.17, pKa_sc:12.48, hydro:-4.5, category:'basic', one:'R', name_cn:'精氨酸', sc_type:'guanidino'},
+  'His': {mw:137.1411, mono:137.0589, pKa_NH:9.17, pKa_COOH:1.82, pKa_sc:6.00, hydro:-3.2, category:'basic', one:'H', name_cn:'组氨酸', sc_type:'imidazole', notes:'易消旋/氧化'},
+
+  // 常见特殊氨基酸
+  'Hyp': {mw:113.1122, mono:113.0477, pKa_NH:9.68, pKa_COOH:1.92, hydro:-1.7, category:'neutral_hydrophilic', one:'O', name_cn:'4-羟基脯氨酸', notes:'含Pro的特性'},
+  'Orn': {mw:114.1449, mono:114.0793, pKa_NH:8.65, pKa_COOH:1.94, pKa_sc:10.76, hydro:-4.0, category:'basic', one:'', name_cn:'鸟氨酸', sc_type:'amino', notes:'易重排'},
+  'Dab': {mw:100.1176, mono:100.0637, pKa_NH:9.0, pKa_COOH:2.1, pKa_sc:9.0, hydro:-3.8, category:'basic', one:'', name_cn:'2,4-二氨基丁酸', sc_type:'amino', notes:'易重排'},
+  'Dap': {mw:86.0916, mono:86.0480, pKa_NH:9.0, pKa_COOH:2.1, pKa_sc:8.5, hydro:-3.5, category:'basic', one:'', name_cn:'2,3-二氨基丙酸', sc_type:'amino', notes:'碱性亲水/易重排'},
+  'Dpr': {mw:86.0916, mono:86.0480, pKa_NH:9.0, pKa_COOH:2.1, pKa_sc:8.5, hydro:-3.5, category:'basic', one:'', name_cn:'2,3-二氨基丙酸', sc_type:'amino'},
+  'Aib': {mw:85.1045, mono:85.0528, pKa_NH:10.2, pKa_COOH:2.36, hydro:2.0, category:'neutral_hydrophobic', one:'', name_cn:'2-甲基丙氨酸', notes:'不消旋，偶联难'},
+  'Nle': {mw:113.1594, mono:113.0841, pKa_NH:9.58, pKa_COOH:2.34, hydro:3.8, category:'neutral_hydrophobic', one:'', name_cn:'正亮氨酸'},
+  'Nva': {mw:99.1326, mono:99.0684, pKa_NH:9.54, pKa_COOH:2.32, hydro:3.5, category:'neutral_hydrophobic', one:'', name_cn:'正缬氨酸'},
+  'Tle': {mw:113.1594, mono:113.0841, pKa_NH:9.5, pKa_COOH:2.34, hydro:4.0, category:'neutral_hydrophobic', one:'', name_cn:'叔亮氨酸'},
+  'Iva': {mw:99.1326, mono:99.0684, pKa_NH:9.5, pKa_COOH:2.36, hydro:4.0, category:'neutral_hydrophobic', one:'', name_cn:'异缬氨酸'},
+  'Chg': {mw:139.2122, mono:139.0997, pKa_NH:9.5, pKa_COOH:2.35, hydro:4.0, category:'neutral_hydrophobic', one:'', name_cn:'环己基甘氨酸'},
+  'Sar': {mw:71.0788, mono:71.0371, pKa_NH:10.0, pKa_COOH:2.23, hydro:-0.3, category:'neutral', one:'', name_cn:'肌氨酸(N-甲基甘氨酸)'},
+  'Bet': {mw:115.1310, mono:115.0633, pKa_NH:9.5, pKa_COOH:2.0, hydro:-0.5, category:'neutral', one:'', name_cn:'甜菜碱'},
+  'Pyr': {mw:111.1002, mono:111.0320, hydro:-1.5, category:'neutral_hydrophilic', one:'', name_cn:'焦谷氨酸/pGlu'},
+  'Glp': {mw:111.1002, mono:111.0320, hydro:-1.5, category:'neutral_hydrophilic', one:'', name_cn:'焦谷氨酸'},
+  'pGlu': {mw:111.1002, mono:111.0320, hydro:-1.5, category:'neutral_hydrophilic', one:'', name_cn:'焦谷氨酸'},
+  'Cit': {mw:157.1714, mono:157.0855, pKa_NH:9.0, pKa_COOH:2.1, hydro:-2.0, category:'neutral_hydrophilic', one:'', name_cn:'瓜氨酸'},
+  'hArg': {mw:170.2122, mono:170.1162, pKa_NH:9.0, pKa_COOH:2.1, pKa_sc:12.5, hydro:-4.5, category:'basic', one:'', name_cn:'高精氨酸', sc_type:'guanidino'},
+  'Pen': {mw:131.1957, mono:131.0405, pKa_NH:10.0, pKa_COOH:1.8, pKa_sc:7.9, hydro:2.0, category:'neutral_hydrophobic', one:'', name_cn:'青霉胺', ss:true, notes:'可成二硫键，易产生二聚体'},
+  'Sec': {mw:150.0298, mono:149.9536, pKa_NH:9.5, pKa_COOH:2.0, pKa_sc:5.2, hydro:2.0, category:'neutral_hydrophobic', one:'U', name_cn:'硒代半胱氨酸', ss:true, notes:'活性强，pH>4易搭桥'},
+  'Tic': {mw:155.1752, mono:155.0684, pKa_NH:9.0, pKa_COOH:2.0, hydro:3.0, category:'neutral_hydrophobic', one:'', name_cn:'1,2,3,4-四氢异喹啉-3-羧酸'},
+  'Oic': {mw:151.2054, mono:151.0997, pKa_NH:10.0, pKa_COOH:2.0, hydro:3.5, category:'neutral_hydrophobic', one:'', name_cn:'八氢吲哚-2-羧酸'},
+  'D2Nal': {mw:197.2325, mono:197.0841, pKa_NH:9.0, pKa_COOH:2.0, hydro:4.0, category:'neutral_hydrophobic', one:'', name_cn:'D-2-萘基丙氨酸'},
+  'Dip': {mw:223.2697, mono:223.1310, pKa_NH:9.0, pKa_COOH:2.0, hydro:4.5, category:'neutral_hydrophobic', one:'', name_cn:'联苯丙氨酸'},
+  'Sta': {mw:157.2121, mono:157.1103, hydro:2.0, category:'neutral_hydrophilic', one:'', name_cn:'Statin抑制素'},
+  'Aeea': {mw:145.1570, mono:145.0739, hydro:-2.0, category:'neutral_hydrophilic', one:'', name_cn:'AEEA/PEG2'},
+  'Acp': {mw:113.1594, mono:113.0841, hydro:1.5, category:'neutral_hydrophobic', one:'', name_cn:'6-氨基己酸(Acp)'},
+  'GABA': {mw:87.0782, mono:87.0320, hydro:-1.0, category:'neutral_hydrophilic', one:'', name_cn:'GABA(γ-氨基丁酸)'},
+  'β-Ala': {mw:71.0788, mono:71.0371, pKa_NH:9.0, pKa_COOH:3.6, hydro:-1.0, category:'neutral_hydrophilic', one:'B', name_cn:'β-丙氨酸'},
+  'bAla': {mw:71.0788, mono:71.0371, pKa_NH:9.0, pKa_COOH:3.6, hydro:-1.0, category:'neutral_hydrophilic', one:'B', name_cn:'β-丙氨酸'},
+  
+  // N端修饰
+  'Ac': {mw:42.0373, mono:42.0106, terminal:'N', hydro:0.5, category:'modifier', name_cn:'乙酰基(N端)'},
+  'ac': {mw:42.0373, mono:42.0106, terminal:'N', hydro:0.5, category:'modifier', name_cn:'乙酰基(N端)'},
+};
+
+// 单字母到三字母映射
+const ONE_TO_THREE = {
+  'G':'Gly','A':'Ala','V':'Val','L':'Leu','I':'Ile','P':'Pro','F':'Phe',
+  'W':'Trp','M':'Met','S':'Ser','T':'Thr','C':'Cys','Y':'Tyr','N':'Asn',
+  'Q':'Gln','D':'Asp','E':'Glu','K':'Lys','R':'Arg','H':'His',
+  'O':'Hyp','U':'Sec','B':'β-Ala'
+};
+
+// 三字母规范化（不区分大小写）
+function normalizeAA(s) {
+  if (!s) return null;
+  // 先试精确匹配
+  if (AA_DB[s]) return s;
+  // 大小写规范化：首字母大写，其余小写
+  const n = s.charAt(0).toUpperCase() + s.slice(1).toLowerCase();
+  if (AA_DB[n]) return n;
+  // 全大写
+  const u = s.toUpperCase();
+  for (const k of Object.keys(AA_DB)) {
+    if (k.toUpperCase() === u) return k;
+  }
+  // D型氨基酸：D-Lys / DLys / dLeu / d-leu → 按 L 型计算
+  const dMatch = s.match(/^[Dd]-?([A-Za-z][a-z]+)$/);
+  if (dMatch) {
+    const lName = dMatch[1].charAt(0).toUpperCase() + dMatch[1].slice(1).toLowerCase();
+    if (AA_DB[lName]) return lName;
+  }
+  // 单字母
+  if (s.length === 1) {
+    const three = ONE_TO_THREE[s.toUpperCase()];
+    if (three) return three;
+  }
+  return null;
+}
+
+// ============================================================
+// 解析器
+// ============================================================
+function parsePeptide(input) {
+  input = input.trim();
+  
+  let nTermAcetyl = false;
+  let cTermAmide = false;
+  const bonds = []; // {type:'SS'|'amide', i:number, j:number}
+  
+  // 检测 N端乙酰化（优先于 H-，避免 Ac- 被当作 H-）
+  if (/^Ac-/i.test(input)) {
+    nTermAcetyl = true;
+    input = input.replace(/^Ac-/i, '');
+  }
+  
+  // 检测 N端显式裸露（H- 表示常规游离氨基，等同默认状态）
+  if (/^H-/i.test(input)) {
+    input = input.replace(/^H-/i, '');
+  }
+  
+  // 先提取环化/键合注释 [2-6] 或 [1-4]（提前做，确保后续 -OH/-NH2 易匹配）
+  const bondAnnotations = [];
+  input = input.replace(/\[(\d+)-(\d+)\]/g, (m, a, b) => {
+    bondAnnotations.push([parseInt(a)-1, parseInt(b)-1]);
+    return '';
+  });
+  
+  // [i-j] 已剥离，清理换行字符（textarea 换行会导致 $ 锚点匹配失败）
+  input = input.replace(/[\r\n]+/g, '').trim();
+  
+  // C端修饰现在位于字符串末尾，简单匹配即可
+  if (/-NH2$/i.test(input)) {
+    cTermAmide = true;
+    input = input.replace(/-NH2$/i, '');
+  }
+  if (/-OH$/i.test(input)) {
+    input = input.replace(/-OH$/i, '');
+  }
+  
+  // 清理 -NH2/-OH 剥离后末尾可能残留的 '-'
+  input = input.replace(/-+$/, '');
+  
+  // 解析氨基酸序列
+  const residues = []; // {name:string, branch?:[{name,branch},...]}
+  
+  // 判断是三字母还是单字母
+  const hasDash = /[A-Za-z]{2,}-[A-Za-z]{2,}/.test(input) || /^[A-Za-z]{2,}$/.test(input.split('-')[0]);
+  
+  if (hasDash || input.includes('-')) {
+    // 三字母模式，按 - 分割，但注意括号内的不分割
+    const parts = splitTopLevel(input, '-');
+    for (const part of parts) {
+      if (!part) continue;
+      const parsed = parseResidue(part);
+      if (parsed) residues.push(parsed);
+      else return {error: `未识别的氨基酸: "${part}"`};
+    }
+  } else {
+    // 单字母模式
+    for (const ch of input.toUpperCase()) {
+      if (ch === ' ') continue;
+      const three = ONE_TO_THREE[ch];
+      if (!three) return {error: `未识别的单字母代码: "${ch}"`};
+      residues.push({name: three});
+    }
+  }
+  
+  if (residues.length === 0) return {error: '未识别到任何氨基酸残基'};
+  
+  // 处理键合注释
+  for (const [a, b] of bondAnnotations) {
+    const aa_a = residues[a]?.name;
+    const aa_b = residues[b]?.name;
+    const aa_a_info = AA_DB[normalizeAA(aa_a)];
+    const aa_b_info = AA_DB[normalizeAA(aa_b)];
+    
+    const canSS = (info) => info && info.ss;
+    const canAmide = (info) => info && (info.sc_type === 'amino' || info.sc_type === 'carboxyl');
+    
+    if (canSS(aa_a_info) && canSS(aa_b_info)) {
+      bonds.push({type:'SS', i:a, j:b});
+    } else if (canAmide(aa_a_info) || canAmide(aa_b_info)) {
+      bonds.push({type:'amide_sc', i:a, j:b});
+    } else {
+      bonds.push({type:'amide_sc', i:a, j:b});
+    }
+  }
+  
+  return {residues, bonds, nTermAcetyl, cTermAmide};
+}
+
+function parseResidue(part) {
+  // 检查是否有支链 AA(branch)
+  const branchMatch = part.match(/^([^(]+)\((.+)\)$/);
+  if (branchMatch) {
+    const mainName = branchMatch[1].trim();
+    const branchSeq = branchMatch[2];
+    const norm = normalizeAA(mainName);
+    if (!norm) return null;
+    // 解析支链
+    const branchParts = splitTopLevel(branchSeq, '-');
+    const branch = [];
+    for (const bp of branchParts) {
+      if (!bp) continue;
+      const n = normalizeAA(bp.trim());
+      if (!n) return null;
+      branch.push({name: n});
+    }
+    return {name: norm, branch};
+  }
+  const norm = normalizeAA(part.trim());
+  if (!norm) return null;
+  return {name: norm};
+}
+
+function splitTopLevel(str, sep) {
+  const parts = [];
+  let depth = 0, current = '';
+  for (const ch of str) {
+    if (ch === '(') depth++;
+    else if (ch === ')') depth--;
+    if (ch === sep && depth === 0) {
+      parts.push(current);
+      current = '';
+    } else {
+      current += ch;
+    }
+  }
+  parts.push(current);
+  return parts;
+}
+
+// ============================================================
+// 计算函数
+// ============================================================
+
+// 计算分子量
+function calcMW(parsed) {
+  const {residues, bonds, nTermAcetyl, cTermAmide} = parsed;
+  let avgMW = 0;
+  let monoMW = 0;
+  
+  function addResidue(name) {
+    const info = AA_DB[normalizeAA(name)];
+    if (!info) return;
+    avgMW += info.mw;
+    monoMW += info.mono;
+  }
+  
+  for (const res of residues) {
+    addResidue(res.name);
+    if (res.branch) {
+      for (const b of res.branch) {
+        addResidue(b.name);
+      }
+      // 支链通过酰胺键连接，每个支链氨基酸之间脱水
+      // 支链连接主链时也脱水（主链侧链氨基/羧基参与）
+      avgMW -= 18.0153 * res.branch.length;
+      monoMW -= 18.0106 * res.branch.length;
+    }
+  }
+  
+  // 加水（完整肽：N端+H，C端+OH）
+  avgMW += 18.0153;
+  monoMW += 18.0106;
+  
+  // N端乙酰化
+  // 修饰delta mass: +42.0373 (平均) / +42.0106 (单同位素)
+  // 已是净增量（CH3CO-替换N端H的净变化），不再额外减H
+  if (nTermAcetyl) {
+    avgMW += 42.0373;
+    monoMW += 42.0106;
+  }
+  
+  // C端酰胺化：-OH → -NH2，差值 = NH2-OH = 17.027-17.003 = -0.984
+  if (cTermAmide) {
+    avgMW -= 0.9840;
+    monoMW -= 0.9840;
+  }
+  
+  // 二硫键：每对 -2H
+  for (const b of bonds) {
+    if (b.type === 'SS') {
+      avgMW -= 2 * 1.00794;
+      monoMW -= 2 * 1.00783;
+    }
+  }
+  
+  return {avg: avgMW, mono: monoMW};
+}
+
+// 计算净电荷（在给定 pH 下）
+function calcCharge(parsed, pH) {
+  const {residues, bonds, nTermAcetyl, cTermAmide} = parsed;
+  let charge = 0;
+  
+  // N端氨基（若未乙酰化）
+  if (!nTermAcetyl) {
+    const nTermInfo = AA_DB[normalizeAA(residues[0].name)];
+    const pKa_N = nTermInfo ? (nTermInfo.pKa_NH || 8.0) : 8.0;
+    charge += 1 / (1 + Math.pow(10, pH - pKa_N));
+  }
+  
+  // C端羧基（若未酰胺化）
+  if (!cTermAmide) {
+    const cTermInfo = AA_DB[normalizeAA(residues[residues.length-1].name)];
+    const pKa_C = cTermInfo ? (cTermInfo.pKa_COOH || 3.1) : 3.1;
+    charge -= 1 / (1 + Math.pow(10, pKa_C - pH));
+  }
+  
+  // 侧链（含支链AA的侧链）
+  const ssResidues = new Set(bonds.filter(b=>b.type==='SS').flatMap(b=>[b.i,b.j]));
+  
+  for (let idx = 0; idx < residues.length; idx++) {
+    const res = residues[idx];
+    const info = AA_DB[normalizeAA(res.name)];
+    if (!info || !info.pKa_sc) continue;
+    
+    // 若是成二硫键的Cys，侧链巯基不参与电荷
+    if (info.ss && ssResidues.has(idx)) continue;
+    
+    if (info.category === 'basic' || info.sc_type === 'amino' || info.sc_type === 'guanidino' || info.sc_type === 'imidazole') {
+      charge += 1 / (1 + Math.pow(10, pH - info.pKa_sc));
+    } else if (info.category === 'acidic' || info.sc_type === 'carboxyl' || info.sc_type === 'phenol') {
+      charge -= 1 / (1 + Math.pow(10, info.pKa_sc - pH));
+    } else if (info.sc_type === 'thiol') {
+      charge -= 1 / (1 + Math.pow(10, info.pKa_sc - pH));
+    }
+    
+    // 支链中参与酰胺键的侧链不再有可电离基团
+    // 支链内部独立氨基酸的侧链还是要计
+    if (res.branch) {
+      for (const b of res.branch) {
+        const binfo = AA_DB[normalizeAA(b.name)];
+        if (!binfo || !binfo.pKa_sc) continue;
+        if (binfo.category === 'basic' || binfo.sc_type === 'amino' || binfo.sc_type === 'guanidino') {
+          charge += 1 / (1 + Math.pow(10, pH - binfo.pKa_sc));
+        } else if (binfo.category === 'acidic' || binfo.sc_type === 'carboxyl' || binfo.sc_type === 'phenol') {
+          charge -= 1 / (1 + Math.pow(10, binfo.pKa_sc - pH));
+        }
+      }
+    }
+  }
+  
+  return charge;
+}
+
+// 计算等电点（pI）
+function calcPI(parsed) {
+  let lo = 0, hi = 14;
+  for (let i = 0; i < 200; i++) {
+    const mid = (lo + hi) / 2;
+    const q = calcCharge(parsed, mid);
+    if (q > 0) lo = mid;
+    else hi = mid;
+  }
+  return (lo + hi) / 2;
+}
+
+// 计算亲疏水性
+function calcHydrophobicity(parsed) {
+  const {residues} = parsed;
+  let sum = 0, count = 0;
+  for (const res of residues) {
+    const info = AA_DB[normalizeAA(res.name)];
+    if (!info || info.hydro === undefined) continue;
+    sum += info.hydro;
+    count++;
+    if (res.branch) {
+      for (const b of res.branch) {
+        const bi = AA_DB[normalizeAA(b.name)];
+        if (bi && bi.hydro !== undefined) { sum += bi.hydro; count++; }
+      }
+    }
+  }
+  return count > 0 ? sum / count : 0;
+}
+
+// ============================================================
+// 副反应预测
+// ============================================================
+function predictSideReactions(parsed) {
+  const {residues, bonds, nTermAcetyl, cTermAmide} = parsed;
+  const reactions = [];
+  const names = residues.map(r => normalizeAA(r.name));
+  
+  const has = (aa) => names.includes(normalizeAA(aa));
+  const hasSS = bonds.some(b => b.type === 'SS');
+  
+  // Met 氧化
+  if (has('Met')) {
+    reactions.push({type:'warn', icon:'⚗️', title:'Met 氧化 (+16 或 +32 Da)',
+      detail:'甲硫氨酸易被氧化为亚砜(+16)，HPLC主峰可能出现分叉；氧化为砜(+32)较少见。MS中常见+16杂质，存在于主峰前。建议加N₂保护。'});
+  }
+  
+  // Cys 氧化/二聚
+  if (has('Cys') && !hasSS) {
+    reactions.push({type:'warn', icon:'🔗', title:'Cys 自由巯基氧化（二聚体/混合二硫）',
+      detail:'游离半胱氨酸易氧化形成分子间二硫键（二聚体，+2Da × 2 - 2H），或与还原剂形成混合二硫。建议在样品中加TCEP/DTT，或尽快冻干。'});
+  }
+  
+  // Asn 脱酰胺
+  if (has('Asn')) {
+    reactions.push({type:'warn', icon:'⚡', title:'Asn 脱酰胺 → Asp (+1 Da)',
+      detail:'天冬酰胺可水解脱酰胺转化为天冬氨酸，质量+1 Da。Asn-Gly序列尤易水解。避免长期保存于水性介质。'});
+  }
+  
+  // Gln 脱酰胺/N端成环
+  if (has('Gln')) {
+    const isNterm = normalizeAA(residues[0].name) === 'Gln';
+    if (isNterm && !nTermAcetyl) {
+      reactions.push({type:'warn', icon:'🔄', title:'N端 Gln 成环 → 焦谷氨酸 (-17 Da)',
+        detail:'N端谷氨酰胺可自发环化生成焦谷氨酸（pGlu），质量-17 Da。注意缩短水溶液中的检测时间。'});
+    } else {
+      reactions.push({type:'info', icon:'⚡', title:'Gln 脱酰胺风险 (+1 Da)',
+        detail:'谷氨酰胺有一定脱酰胺风险，转变为谷氨酸(+1 Da)。'});
+    }
+  }
+  
+  // Trp 氧化
+  if (has('Trp')) {
+    reactions.push({type:'warn', icon:'☀️', title:'Trp 光/氧化敏感 (+4, +16, +32 Da)',
+      detail:'色氨酸吲哚环对光和氧化剂敏感，易氧化（+4/+16/+32）。在pH 5~7最稳定。避免使用三异丙基硅烷，建议用Fmoc-Trp(Boc)-OH。避光保存。'});
+  }
+  
+  // Asp-Pro / Asp-Gly 水解
+  for (let i = 0; i < names.length - 1; i++) {
+    if (names[i] === 'Asp' && names[i+1] === 'Pro') {
+      reactions.push({type:'warn', icon:'✂️', title:`Asp${i+1}-Pro${i+2} 肽键易水解断裂`,
+        detail:'Asp-Pro序列对酸性条件特别敏感，肽键容易水解断裂。'});
+    }
+    if (names[i] === 'Asp' && names[i+1] === 'Gly') {
+      reactions.push({type:'warn', icon:'✂️', title:`Asp${i+1}-Gly${i+2} 肽键易水解`,
+        detail:'Asp-Gly序列容易水解断裂。'});
+    }
+    if (names[i] === 'Asn' && names[i+1] === 'Gly') {
+      reactions.push({type:'warn', icon:'✂️', title:`Asn${i+1}-Gly${i+2} 酰胺基易水解（+1 Da）`,
+        detail:'Asn-Gly片段的酰胺基尤易水解，特别是暴露在分子表面时。'});
+    }
+  }
+  
+  // Pro DKP
+  if (residues.length <= 2 || (names[0] === 'Pro' || names[1] === 'Pro')) {
+    if (!nTermAcetyl && !hasSS) {
+      reactions.push({type:'info', icon:'🔄', title:'可能的DKP（二酮哌嗪）风险',
+        detail:'N端第1或第2位含Pro的二肽/三肽易发生分子内环化形成DKP（二酮哌嗪，-18 Da）。'});
+    }
+  }
+  
+  // His 氧化
+  if (has('His')) {
+    reactions.push({type:'info', icon:'⚗️', title:'His 易消旋/氧化',
+      detail:'组氨酸咪唑环易被氧化（+16 Da），同时易消旋，纯化时需注意。'});
+  }
+  
+  // Ser/Thr β-消除
+  if (has('Ser') || has('Thr')) {
+    reactions.push({type:'info', icon:'🔆', title:'Ser/Thr β-消除（碱性条件）',
+      detail:'在碱性pH下，Ser和Thr可发生β-消除反应。温度和金属离子也会促进反应。'});
+  }
+  
+  // β-Ala 亲核加成风险
+  if (has('β-Ala') || has('bAla')) {
+    reactions.push({type:'info', icon:'⚠️', title:'含β-Ala: 序列稳定性注意',
+      detail:'β-丙氨酸参与的多肽在某些条件下稳定性需评估。'});
+  }
+  
+  // Pen 二聚
+  if (has('Pen')) {
+    reactions.push({type:'warn', icon:'🔗', title:'Pen (青霉胺) 易形成二聚体',
+      detail:'青霉胺与Cys类似可形成二硫键，但更难成环，容易产生分子间二聚体。'});
+  }
+  
+  // Sec
+  if (has('Sec')) {
+    reactions.push({type:'warn', icon:'⚡', title:'Sec (硒代半胱氨酸) 在 pH>4 易搭桥',
+      detail:'硒代半胱氨酸反应活性强，在pH>4时容易形成硒硫键或硒硒键。'});
+  }
+  
+  // Gly/Ala 易插缺
+  const glyCount = names.filter(n=>n==='Gly').length;
+  if (glyCount >= 2) {
+    reactions.push({type:'info', icon:'🔍', title:'含多个Gly: 注意插入/缺失杂质',
+      detail:'甘氨酸容易发生插入或缺失，含多个Gly时需仔细检查HPLC及MS数据。'});
+  }
+  
+  // 纯疏水性序列
+  const hydro = calcHydrophobicity(parsed);
+  if (hydro > 2.5) {
+    reactions.push({type:'info', icon:'💧', title:'高疏水性肽：溶解性/聚集风险',
+      detail:`平均 Kyte-Doolittle 疏水值 ${hydro.toFixed(2)}（>2.5为高疏水）。肽可能溶解性差，易聚集，建议用TFA/乙腈/DMSO溶解，或在序列中引入带电荷残基。`});
+  }
+  
+  // 无副反应
+  if (reactions.length === 0) {
+    reactions.push({type:'tip', icon:'✅', title:'未检测到显著副反应风险',
+      detail:'该序列常见副反应风险较低，请仍注意一般的多肽储存（低温、避光、干燥）。'});
+  }
+  
+  return reactions;
+}
+
+// ============================================================
+// UI 渲染
+// ============================================================
+let chartInstance = null;
+
+function analyze() {
+  const input = document.getElementById('seqInput').value.trim();
+  document.getElementById('errorMsg').innerHTML = '';
+  
+  if (!input) {
+    document.getElementById('errorMsg').innerHTML = '<div class="error-msg">⚠️ 请输入肽序</div>';
+    return;
+  }
+  
+  const parsed = parsePeptide(input);
+  if (parsed.error) {
+    document.getElementById('errorMsg').innerHTML = `<div class="error-msg">❌ 解析错误：${parsed.error}</div>`;
+    return;
+  }
+  
+  const mw = calcMW(parsed);
+  const pI = calcPI(parsed);
+  const hydro = calcHydrophobicity(parsed);
+  const sideReactions = predictSideReactions(parsed);
+  
+  // 构建净电荷数据
+  const phPoints = [];
+  const chargePoints = [];
+  for (let ph = 0; ph <= 14; ph += 0.1) {
+    phPoints.push(ph.toFixed(1));
+    chargePoints.push(parseFloat(calcCharge(parsed, ph).toFixed(3)));
+  }
+  
+  renderResults(parsed, mw, pI, hydro, sideReactions, phPoints, chargePoints);
+}
+
+function renderResults(parsed, mw, pI, hydro, sideReactions, phPoints, chargePoints) {
+  const {residues, bonds, nTermAcetyl, cTermAmide} = parsed;
+  
+  // 亲疏水评价
+  let hydroLabel, hydroColor;
+  if (hydro > 2) { hydroLabel = '强疏水'; hydroColor = '#dd6b20'; }
+  else if (hydro > 0.5) { hydroLabel = '疏水'; hydroColor = '#ed8936'; }
+  else if (hydro > -0.5) { hydroLabel = '中性'; hydroColor = '#718096'; }
+  else if (hydro > -2) { hydroLabel = '亲水'; hydroColor = '#3182ce'; }
+  else { hydroLabel = '强亲水'; hydroColor = '#2b6cb0'; }
+  
+  // 统计氨基酸组成
+  const composition = {};
+  for (const res of residues) {
+    const n = normalizeAA(res.name);
+    composition[n] = (composition[n] || 0) + 1;
+    if (res.branch) {
+      for (const b of res.branch) {
+        const bn = normalizeAA(b.name);
+        composition[bn] = (composition[bn] || 0) + 1;
+      }
+    }
+  }
+  
+  const totalRes = residues.length;
+  const hasBranch = residues.some(r => r.branch);
+  const hasSS = bonds.some(b => b.type === 'SS');
+  const hasAmideSC = bonds.some(b => b.type === 'amide_sc');
+  
+  // 电荷在PI处的标注
+  const chargeAtPI = calcCharge(parsed, pI);
+  
+  const html = `
+  <!-- 关键参数卡片 -->
+  <div class="results">
+    <div class="card highlight">
+      <h3>⚖️ 等电点 (pI)</h3>
+      <div class="value">${pI.toFixed(2)}</div>
+      <div class="sub-info">pH ${pI.toFixed(2)} 时净电荷趋近于零</div>
+    </div>
+    <div class="card green">
+      <h3>⚗️ 平均分子量</h3>
+      <div class="value">${mw.avg.toFixed(2)}<span class="unit">Da</span></div>
+      <div class="sub-info">基于同位素平均质量</div>
+    </div>
+    <div class="card purple">
+      <h3>🔬 精确分子量</h3>
+      <div class="value">${mw.mono.toFixed(4)}<span class="unit">Da</span></div>
+      <div class="sub-info">最丰同位素质量（单同位素）</div>
+    </div>
+    <div class="card orange">
+      <h3>💧 亲疏水性</h3>
+      <div class="value" style="color:${hydroColor}">${hydro.toFixed(2)}</div>
+      <div class="sub-info">${hydroLabel}（Kyte-Doolittle 均值）</div>
+      <div class="hydro-bar"><div class="hydro-fill" style="width:${Math.min(100,Math.max(0,(hydro+4.5)/9*100))}%;background:${hydroColor}"></div></div>
+    </div>
+    <div class="card">
+      <h3>📏 序列信息</h3>
+      <div class="value">${totalRes}<span class="unit">残基</span></div>
+      <div class="sub-info">
+        ${nTermAcetyl ? '🔵 N端乙酰化 &nbsp;' : ''}${cTermAmide ? '🟢 C端酰胺化 &nbsp;' : ''}
+        ${hasSS ? `🔴 二硫键 × ${bonds.filter(b=>b.type==='SS').length} &nbsp;` : ''}
+        ${hasAmideSC ? `🟡 侧链酰胺键 × ${bonds.filter(b=>b.type==='amide_sc').length} &nbsp;` : ''}
+        ${hasBranch ? '🟣 含支链 &nbsp;' : ''}
+      </div>
+    </div>
+    <div class="card">
+      <h3>⚡ pH 7.4 净电荷</h3>
+      <div class="value" style="color:${calcCharge(parsed,7.4)>0?'#e53e3e':calcCharge(parsed,7.4)<0?'#3182ce':'#718096'}">${calcCharge(parsed,7.4).toFixed(2)}</div>
+      <div class="sub-info">生理 pH 下的净电荷数</div>
+    </div>
+  </div>
+  
+  <!-- 净电荷-pH曲线 -->
+  <div class="chart-section">
+    <h2>📈 净电荷 vs pH 曲线</h2>
+    <div class="chart-wrap">
+      <canvas id="chargeChart"></canvas>
+    </div>
+  </div>
+  
+  <!-- 氨基酸序列展示 -->
+  <div class="seq-display">
+    <h2>🔗 氨基酸序列</h2>
+    <div style="font-size:12px;color:#718096;margin-bottom:8px">
+      ${nTermAcetyl?'<span style="background:#ebf8ff;border-radius:4px;padding:2px 6px;margin-right:4px">Ac-</span>':'H₂N-'}
+      每个残基颜色表示性质分类
+      ${cTermAmide?'<span style="background:#f0fff4;border-radius:4px;padding:2px 6px;margin-left:4px">-NH₂(酰胺化)</span>':'-COOH'}
+    </div>
+    ${bonds.length > 0 ? renderBondInfo(bonds, residues) : ''}
+    <div class="aa-list">
+      ${residues.map((res, idx) => renderAATag(res, idx, bonds)).join('')}
+    </div>
+    
+    <!-- 氨基酸组成表 -->
+    <div style="margin-top:16px">
+      <div style="font-size:13px;font-weight:600;color:#4a5568;margin-bottom:6px">氨基酸组成</div>
+      <table class="composition-table">
+        <thead><tr><th>氨基酸</th><th>中文名</th><th>数量</th><th>残基分子量(Da)</th><th>单字母</th><th>分类</th></tr></thead>
+        <tbody>
+          ${Object.entries(composition).map(([aa, cnt]) => {
+            const info = AA_DB[aa] || {};
+            const cat = {neutral_hydrophobic:'疏水', neutral_hydrophilic:'亲水', acidic:'酸性', basic:'碱性', neutral:'中性', modifier:'修饰', special:'特殊'}[info.category] || '';
+            return `<tr><td><strong>${aa}</strong></td><td>${info.name_cn||''}</td><td>${cnt}</td><td>${info.mw?info.mw.toFixed(4):'-'}</td><td>${info.one||'-'}</td><td>${cat}</td></tr>`;
+          }).join('')}
+        </tbody>
+      </table>
+    </div>
+  </div>
+  
+  <!-- 副反应预测 -->
+  <div class="side-reactions">
+    <h2>⚠️ 潜在副反应 & 注意事项</h2>
+    ${sideReactions.map(r => `
+      <div class="reaction-item ${r.type}">
+        <div class="reaction-icon">${r.icon}</div>
+        <div class="reaction-text">
+          <strong>${r.title}</strong>
+          <div class="detail">${r.detail}</div>
+        </div>
+      </div>
+    `).join('')}
+  </div>
+  `;
+  
+  document.getElementById('resultArea').innerHTML = html;
+  
+  // 渲染图表
+  if (chartInstance) chartInstance.destroy();
+  const ctx = document.getElementById('chargeChart').getContext('2d');
+  
+  // 生成等电点标注
+  const pIIndex = Math.round(pI * 10);
+  
+  chartInstance = new Chart(ctx, {
+    type: 'line',
+    data: {
+      labels: phPoints,
+      datasets: [{
+        label: '净电荷',
+        data: chargePoints,
+        borderColor: '#3182ce',
+        backgroundColor: 'rgba(49,130,206,0.08)',
+        borderWidth: 2,
+        pointRadius: 0,
+        pointHoverRadius: 4,
+        tension: 0.3,
+        fill: true,
+      }]
+    },
+    options: {
+      responsive: true,
+      maintainAspectRatio: false,
+      plugins: {
+        legend: {display: false},
+        tooltip: {
+          callbacks: {
+            title: (items) => `pH = ${items[0].label}`,
+            label: (item) => `净电荷 = ${item.raw.toFixed(3)}`
+          }
+        },
+        annotation: undefined
+      },
+      scales: {
+        x: {
+          title: {display: true, text: 'pH', font:{size:13,weight:'bold'}},
+          ticks: {
+            maxTicksLimit: 15,
+            callback: (val, idx) => {
+              const v = parseFloat(phPoints[idx]);
+              return Number.isInteger(v) ? v : '';
+            }
+          },
+          grid: {color: '#e2e8f0'}
+        },
+        y: {
+          title: {display: true, text: '净电荷 (e)', font:{size:13,weight:'bold'}},
+          grid: {
+            color: (ctx) => ctx.tick.value === 0 ? '#2d3748' : '#e2e8f0',
+            lineWidth: (ctx) => ctx.tick.value === 0 ? 2 : 1,
+          }
+        }
+      }
+    },
+    plugins: [{
+      // 手动画等电点线
+      afterDraw(chart) {
+        const ctx = chart.ctx;
+        const xAxis = chart.scales.x;
+        const yAxis = chart.scales.y;
+        const pIX = xAxis.getPixelForValue(pI * 10); // index
+        
+        // 找到 pI 对应的 x 像素
+        // 由于 labels 是 '0.0','0.1',..., pI 对应 index = pI*10
+        const pIPixel = xAxis.getPixelForValue(pI * 10);
+        const zeroPixel = yAxis.getPixelForValue(0);
+        
+        ctx.save();
+        // 画等电点竖线
+        ctx.strokeStyle = '#e53e3e';
+        ctx.lineWidth = 1.5;
+        ctx.setLineDash([5, 4]);
+        ctx.beginPath();
+        ctx.moveTo(pIPixel, yAxis.top);
+        ctx.lineTo(pIPixel, yAxis.bottom);
+        ctx.stroke();
+        
+        // 画零电荷横线（加粗）
+        ctx.strokeStyle = '#2d3748';
+        ctx.lineWidth = 1.5;
+        ctx.setLineDash([]);
+        ctx.beginPath();
+        ctx.moveTo(xAxis.left, zeroPixel);
+        ctx.lineTo(xAxis.right, zeroPixel);
+        ctx.stroke();
+        
+        // 标注 pI
+        ctx.setLineDash([]);
+        ctx.fillStyle = '#e53e3e';
+        ctx.font = 'bold 12px Arial';
+        ctx.fillText(`pI = ${pI.toFixed(2)}`, pIPixel + 5, yAxis.top + 18);
+        
+        ctx.restore();
+      }
+    }]
+  });
+}
+
+function renderBondInfo(bonds, residues) {
+  const ssB = bonds.filter(b=>b.type==='SS');
+  const amB = bonds.filter(b=>b.type==='amide_sc');
+  let html = '';
+  if (ssB.length) {
+    html += `<div class="disulfide-info">🔴 <strong>二硫键：</strong>
+      ${ssB.map(b=>`${residues[b.i]?.name}${b.i+1} – ${residues[b.j]?.name}${b.j+1}`).join('，')}
+      &nbsp; 每对二硫键使分子量减少 2.016 Da
+    </div>`;
+  }
+  if (amB.length) {
+    html += `<div class="amide-info">🟡 <strong>侧链酰胺键：</strong>
+      ${amB.map(b=>`${residues[b.i]?.name}${b.i+1} – ${residues[b.j]?.name}${b.j+1}`).join('，')}
+      &nbsp; 侧链氨基/羧基成酰胺键
+    </div>`;
+  }
+  return html;
+}
+
+function renderAATag(res, idx, bonds) {
+  const info = AA_DB[normalizeAA(res.name)];
+  if (!info) return '';
+  
+  const catClass = {
+    neutral_hydrophobic: 'aa-hydrophobic',
+    neutral_hydrophilic: 'aa-hydro',
+    acidic: 'aa-acidic',
+    basic: 'aa-basic',
+    neutral: 'aa-neutral',
+    modifier: 'aa-special',
+  }[info.category] || 'aa-neutral';
+  
+  const isSS = bonds.some(b => b.type==='SS' && (b.i===idx||b.j===idx));
+  const isAmide = bonds.some(b => b.type==='amide_sc' && (b.i===idx||b.j===idx));
+  const hasBranch = !!res.branch;
+  
+  let suffix = '';
+  if (isSS) suffix = '<span style="color:#e53e3e;font-size:9px">SS</span>';
+  if (isAmide) suffix = '<span style="color:#d69e2e;font-size:9px">SC</span>';
+  if (hasBranch) suffix += '<span style="color:#805ad5;font-size:9px">分支</span>';
+  
+  const catLabel = {neutral_hydrophobic:'疏水', neutral_hydrophilic:'亲水', acidic:'酸性', basic:'碱性', neutral:'中性', modifier:'修饰'}[info.category] || '';
+  
+  return `<div class="aa-tag ${catClass}" title="${info.name_cn||res.name}${info.notes?'\\n注：'+info.notes:''}">
+    <span style="font-size:9px;opacity:0.7">${idx+1}</span>
+    <span class="aa-name">${res.name}</span>
+    <span class="aa-type">${catLabel}${suffix}</span>
+  </div>`;
+}
+
+function setExample(seq) {
+  document.getElementById('seqInput').value = seq;
+  analyze();
+}
+
+function clearAll() {
+  document.getElementById('seqInput').value = '';
+  document.getElementById('errorMsg').innerHTML = '';
+  document.getElementById('resultArea').innerHTML = `
+    <div class="empty-state">
+      <div class="icon">🔬</div>
+      <div>输入肽序后点击"分析"查看结果</div>
+    </div>`;
+  if (chartInstance) { chartInstance.destroy(); chartInstance = null; }
+}
+</script>
+</body>
+</html>
